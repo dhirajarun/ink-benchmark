@@ -1,0 +1,94 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ink-benchmark-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+      INK_DB: ${INK_DB}
+      INK_DB_USER: ${INK_DB_USER}
+      INK_DB_PASSWORD: ${INK_DB_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
+    ports:
+      - "5433:5432"
+    restart: on-failure:3
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ink:
+    image: ink:latest
+    container_name: ink-benchmark-api
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      INK_APP_ID: ${INK_APP_ID}
+      INK_APP_SECRET: ${INK_APP_SECRET}
+      INK_API_SECRET: ${INK_API_SECRET}
+      INK_ADMIN_USER: ${INK_ADMIN_USER}
+      INK_DB_HOST: postgres
+      INK_DB: ${INK_DB}
+      INK_DB_USER: ${INK_DB_USER}
+      INK_DB_PASSWORD: ${INK_DB_PASSWORD}
+      ASSEMBLY_AI_STREAMING_URL: ${ASSEMBLY_AI_STREAMING_URL}
+      ASSEMBLY_AI_API_KEY: ${ASSEMBLY_AI_API_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      LOG_LEVEL: ${LOG_LEVEL}
+    volumes:
+      - ./logs:/var/log/ink
+    restart: on-failure:3
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "3201:3002"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3002"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  migrate:
+    image: ink:latest
+    container_name: ink-benchmark-migrate
+    command: ["migrate"]
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      INK_DB_HOST: postgres
+      INK_DB: ${INK_DB}
+      INK_DB_USER: ${POSTGRES_USER}
+      INK_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      INK_APP_ID: ${INK_APP_ID}
+      INK_APP_SECRET: ${INK_APP_SECRET}
+      INK_API_SECRET: ${INK_API_SECRET}
+      INK_ADMIN_USER: ${INK_ADMIN_USER}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    image: ink-web:latest
+    container_name: ink-benchmark-web
+    restart: on-failure:3
+    depends_on:
+      - ink
+    ports:
+      - "3200:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+volumes:
+  pg_data:
+
+
