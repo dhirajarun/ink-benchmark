@@ -1,0 +1,19 @@
+{
+  "name": "mocks",
+  "version": "1.0.0",
+  "description": "",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.6",
+    "@hono/node-ws": "^1.2.0",
+    "hono": "^4.10.7",
+    "undici": "^7.16.0",
+    "uuid": "^13.0.0",
+    "ws": "^8.18.3"
+  },
+  "author": "",
+  "license": "ISC"
+}
