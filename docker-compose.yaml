@@ -48,9 +48,9 @@ services:
       migrate:
         condition: service_completed_successfully
     ports:
-      - "3201:3002"
+      - "3002:3002"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3002"]
+      test: ["CMD", "curl", "-f", "http://localhost:3002/${INK_APP_ID}/api/v1/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -82,7 +82,7 @@ services:
     depends_on:
       - ink
     ports:
-      - "3200:3000"
+      - "3000:3000"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000"]
       interval: 30s

@@ -1,0 +1,17 @@
+{
+  "name": "artillery-engine-hocuspocus",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@hocuspocus/provider": "^3.4.0",
+    "async": "^3.2.6",
+    "debug": "^4.4.3",
+    "yjs": "^13.6.27"
+  }
+}

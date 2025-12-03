@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
+  "type": "module",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -12,8 +13,7 @@
   "packageManager": "pnpm@10.15.1",
   "devDependencies": {
     "@types/k6": "^1.4.0",
-    "@types/node": "^24.10.1",
-    "typescript": "^5.9.3"
+    "@types/node": "^24.10.1"
   },
   "dependencies": {
     "dotenv-flow": "^4.1.0",
