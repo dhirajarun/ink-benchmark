@@ -5,8 +5,6 @@ node_modules/
 # Build output
 dist/
 build/
-*.js
-*.js.map
 
 # Environment variables
 .env
@@ -37,3 +35,5 @@ coverage/
 tmp/
 temp/
 *.tmp
+
+mocks/src/assembly-tf
