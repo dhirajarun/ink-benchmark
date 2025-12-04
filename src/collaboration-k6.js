@@ -1,13 +1,13 @@
+import { check, sleep } from "k6";
+import { browser } from "k6/browser";
 import ws from "k6/ws";
-import { bearerToken , generateToken, apiSecret} from "./helpers/k6/auth.js";
+import { speakerDiarizer as speakerDiarizerBot } from "./bots/speaker-diarizer.js";
+import { apiSecret, bearerToken, generateToken } from "./helpers/k6/auth.js";
+import { BASE_WEB_URL, BASE_WS_URL } from "./helpers/k6/constants.js";
 import { documents } from "./helpers/k6/documents.js";
-import {BASE_WS_URL, BASE_WEB_URL} from "./helpers/k6/constants.js"
-import { browser } from 'k6/browser';
-import { sleep , check} from "k6";
 
-
-const waitTimeInMinute = 1
-const waitTimeInSeconds = waitTimeInMinute * 60
+const waitTimeInMinute = 5;
+const waitTimeInSeconds = waitTimeInMinute * 60;
 export const options = {
   scenarios: {
     transcription: {
@@ -18,30 +18,30 @@ export const options = {
     },
     reader: {
       executor: "constant-vus",
-      exec: "readonly",
+      exec: "reader",
       options: {
         browser: {
-          type: 'chromium',
+          type: "chromium",
         },
       },
       vus: 1,
       duration: `${waitTimeInMinute}m`,
     },
-    realtimer: {
+    speakerDiarizer: {
       executor: "constant-vus",
-      exec: "realtimer",
+      exec: "speakerDiarizer",
       options: {
         browser: {
-          type: 'chromium',
+          type: "chromium",
         },
       },
       vus: 1,
       duration: `${waitTimeInMinute}m`,
-    }
+    },
   },
 };
 
-let documentName = "test-document-i"
+let documentName = "test-document-i";
 
 export function setup() {
   documents.create({ name: documentName });
@@ -51,17 +51,23 @@ export function setup() {
     allowedDocumentNames: [documentName],
   });
   const readonlyToken = generateToken({
-    sub:"readonlyUser",
-    readonlyDocumentNames: [documentName]
-  })
+    sub: "readonlyUser",
+    readonlyDocumentNames: [documentName],
+  });
 
   console.log("token", editorToken);
-  console.log("")
-  console.log("documentName", documentName)
-  console.log("")
-  console.log("editor URL", `${BASE_WEB_URL}/documents/${documentName}?token=${editorToken}`)
-  console.log("")
-  console.log("readonly URL",  `${BASE_WEB_URL}/documents/${documentName}?token=${readonlyToken}`)
+  console.log("");
+  console.log("documentName", documentName);
+  console.log("");
+  console.log(
+    "editor URL",
+    `${BASE_WEB_URL}/documents/${documentName}?token=${editorToken}`,
+  );
+  console.log("");
+  console.log(
+    "readonly URL",
+    `${BASE_WEB_URL}/documents/${documentName}?token=${readonlyToken}`,
+  );
 }
 
 export function teardown() {
@@ -70,67 +76,54 @@ export function teardown() {
 }
 
 export function transcription() {
-  const transcription_endpoint = `${BASE_WS_URL}/documents/${documentName}/transcribe/stream?sampleRate=1600&token=${apiSecret()}`
+  const transcription_endpoint = `${BASE_WS_URL}/documents/${documentName}/transcribe/stream?sampleRate=1600&token=${apiSecret()}`;
 
-  console.log("transcription_endpoint", transcription_endpoint)
+  console.log("transcription_endpoint", transcription_endpoint);
 
-  const res = ws.connect(
-    transcription_endpoint,
-    {},
-    (socket) => {
-      socket.on("open", () => {
-        console.log("Transcription started");
-      });
-      socket.on('close', () => console.log('Transcription stopped'));
-    },
-  );
+  const res = ws.connect(transcription_endpoint, {}, (socket) => {
+    socket.on("open", () => {
+      console.log("Transcription started");
+    });
+    socket.on("close", () => console.log("Transcription stopped"));
+  });
 
-  check(res, { 'status is 101': (r) => r && r.status === 101 });
+  check(res, { "status is 101": (r) => r && r.status === 101 });
 
-  sleep(60)
+  sleep(waitTimeInSeconds + 1);
 }
 
+const speakers = ["SPEAKER_1", "SPEAKER_2", "SPEAKER_3", "SPEAKER_4"];
+
 export async function reader() {
- const page = await browser.newPage();
+  const page = await browser.newPage();
 
   const token = generateToken({
     sub: "readonly-user",
-    readonlyDocumentNames: [documentName]
-  })
+    readonlyDocumentNames: [documentName],
+  });
 
   try {
     await page.goto(`${BASE_WEB_URL}/documents/${documentName}?token=${token}`);
-    sleep(5) // waitForSelector does not work 
+    sleep(5); // waitForSelector does not work
 
-    const frame = page.mainFrame()
+    const frame = page.mainFrame();
 
-    await frame.getByTitle(/Scroll to bottom/i).click()
-    await frame.getByTitle(/Autoscroll/i).click()
+    await frame
+      .getByTitle(/Increase Font Size/i)
+      .click({ delay: 100, clickCount: 16 });
+    await frame.getByTitle(/Scroll to bottom/i).click();
+    await frame.getByTitle(/Autoscroll/i).click();
   } finally {
-    console.log("waitTimeInseconds", waitTimeInSeconds)
-    sleep(waitTimeInSeconds)
+    console.log("waitTimeInseconds", waitTimeInSeconds);
+    sleep(waitTimeInSeconds);
     await page.close();
   }
 }
 
-export async function realtimer() {
- const page = await browser.newPage();
-
-  const token = generateToken({
-    sub: "editable-user",
-    allowedDocumentNames: [documentName]
-  })
-
-  try {
-    await page.goto(`${BASE_WEB_URL}/documents/${documentName}?token=${token}`);
-    sleep(5)
-
-    const editor = page.locator('[data-testid="ink-editor"]')
-
-    await editor.click()
-    await editor.type("Hello World from grafana k6", {delay: 2})
-  } finally {
-    sleep(60)
-    await page.close();
-  }
+export async function speakerDiarizer() {
+  await speakerDiarizerBot({
+    documentName,
+    waitTimeInSeconds,
+    speakers,
+  });
 }
