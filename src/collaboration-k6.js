@@ -1,10 +1,11 @@
 import { check, sleep } from "k6";
 import { browser } from "k6/browser";
 import ws from "k6/ws";
+import { corrector as correctorBot } from "./bots/corrector.js";
 import { realtimeCorrector as realtimeCorrectorBot } from "./bots/realtime-corrector.js";
 import { screenTranscriber as screenTranscriberBot } from "./bots/screen-transcriber.js";
 import { speakerDiarizer as speakerDiarizerBot } from "./bots/speaker-diarizer.js";
-import { apiSecret, bearerToken, generateToken } from "./helpers/k6/auth.js";
+import { apiSecret, generateToken } from "./helpers/k6/auth.js";
 import { BASE_WEB_URL, BASE_WS_URL } from "./helpers/k6/constants.js";
 import { documents } from "./helpers/k6/documents.js";
 
@@ -54,6 +55,17 @@ export const options = {
     realtimeCorrector: {
       executor: "constant-vus",
       exec: "realtimeCorrector",
+      options: {
+        browser: {
+          type: "chromium",
+        },
+      },
+      vus: 1,
+      duration: `${waitTimeInMinute}m`,
+    },
+    corrector: {
+      executor: "constant-vus",
+      exec: "corrector",
       options: {
         browser: {
           type: "chromium",
@@ -171,6 +183,14 @@ export async function realtimeCorrector() {
     documentName,
     waitTimeInSeconds,
     nthFromLast: 3, // Start from 5th paragraph from end
+    cycleDelay: 2, // Delay between operations in seconds
+  });
+}
+
+export async function corrector() {
+  await correctorBot({
+    documentName,
+    waitTimeInSeconds,
     cycleDelay: 2, // Delay between operations in seconds
   });
 }
