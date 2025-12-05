@@ -1,6 +1,8 @@
 import { check, sleep } from "k6";
 import { browser } from "k6/browser";
 import ws from "k6/ws";
+import { realtimeCorrector as realtimeCorrectorBot } from "./bots/realtime-corrector.js";
+import { screenTranscriber as screenTranscriberBot } from "./bots/screen-transcriber.js";
 import { speakerDiarizer as speakerDiarizerBot } from "./bots/speaker-diarizer.js";
 import { apiSecret, bearerToken, generateToken } from "./helpers/k6/auth.js";
 import { BASE_WEB_URL, BASE_WS_URL } from "./helpers/k6/constants.js";
@@ -10,15 +12,15 @@ const waitTimeInMinute = 5;
 const waitTimeInSeconds = waitTimeInMinute * 60;
 export const options = {
   scenarios: {
-    transcription: {
+    transcriber: {
       executor: "constant-vus",
-      exec: "transcription",
+      exec: "transcriber",
       vus: 1,
       duration: `${waitTimeInMinute}m`,
     },
-    reader: {
+    screenTranscriber: {
       executor: "constant-vus",
-      exec: "reader",
+      exec: "screenTranscriber",
       options: {
         browser: {
           type: "chromium",
@@ -27,6 +29,17 @@ export const options = {
       vus: 1,
       duration: `${waitTimeInMinute}m`,
     },
+    // reader: {
+    //   executor: "constant-vus",
+    //   exec: "reader",
+    //   options: {
+    //     browser: {
+    //       type: "chromium",
+    //     },
+    //   },
+    //   vus: 1,
+    //   duration: `${waitTimeInMinute}m`,
+    // },
     speakerDiarizer: {
       executor: "constant-vus",
       exec: "speakerDiarizer",
@@ -38,12 +51,30 @@ export const options = {
       vus: 1,
       duration: `${waitTimeInMinute}m`,
     },
+    realtimeCorrector: {
+      executor: "constant-vus",
+      exec: "realtimeCorrector",
+      options: {
+        browser: {
+          type: "chromium",
+        },
+      },
+      vus: 1,
+      duration: `${waitTimeInMinute}m`,
+    },
   },
 };
 
-let documentName = "test-document-i";
+const documentName = "test-document-i";
+const deleteFirt = true;
 
 export function setup() {
+  if (deleteFirt) {
+    documents.delete({ name: documentName });
+  }
+
+  sleep(2);
+
   documents.create({ name: documentName });
 
   const editorToken = generateToken({
@@ -70,12 +101,9 @@ export function setup() {
   );
 }
 
-export function teardown() {
-  console.log("running teardown", documentName);
-  documents.delete({ name: documentName });
-}
+export function teardown() {}
 
-export function transcription() {
+export function transcriber() {
   const transcription_endpoint = `${BASE_WS_URL}/documents/${documentName}/transcribe/stream?sampleRate=1600&token=${apiSecret()}`;
 
   console.log("transcription_endpoint", transcription_endpoint);
@@ -125,5 +153,24 @@ export async function speakerDiarizer() {
     documentName,
     waitTimeInSeconds,
     speakers,
+  });
+}
+
+export async function screenTranscriber() {
+  await screenTranscriberBot({
+    documentName,
+    waitTimeInSeconds,
+    enable: "timestamp", // "transcript" | "timestamp" | "both"
+    maxSerial: 2,
+    cycleTime: 300,
+  });
+}
+
+export async function realtimeCorrector() {
+  await realtimeCorrectorBot({
+    documentName,
+    waitTimeInSeconds,
+    nthFromLast: 3, // Start from 5th paragraph from end
+    cycleDelay: 2, // Delay between operations in seconds
   });
 }

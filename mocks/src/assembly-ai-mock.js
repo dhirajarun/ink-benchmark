@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import * as readline from "node:readline";
+import { fileURLToPath } from "node:url";
 import { Hono } from "hono";
 import { v4 as uuid } from "uuid";
 import { upgradeMockWebSocket } from "./mock-app.js";
@@ -55,11 +55,11 @@ assemblyAIMockRouter.patch("/v3/ws", async (c) => {
 assemblyAIMockRouter.get(
   "/v3/ws/:fName",
   upgradeMockWebSocket((c) => {
-    console.log("mocking called top", )
+    console.log("mocking called top");
     const fName = c.req.param("fName");
-    const eventFile = join(__dirname, "./assembly-tf", fName)
+    const eventFile = join(__dirname, "./assembly-tf", fName);
 
-    console.log("mocking called", fName, eventFile)
+    console.log("mocking called", fName, eventFile);
 
     let running = true;
     return {
@@ -68,8 +68,7 @@ assemblyAIMockRouter.get(
           ws.send(
             JSON.stringify({
               type: "error",
-              message:
-                "fName not provided",
+              message: "fName not provided",
             }),
           );
           ws.close();
@@ -83,11 +82,17 @@ assemblyAIMockRouter.get(
             crlfDelay: Number.POSITIVE_INFINITY,
           });
 
+          let hasBegin = false;
           while (running) {
             let currentLine = 0;
             for await (const line of rl) {
               currentLine++;
               if (currentLine === 1) {
+                // skipping the header
+                continue;
+              }
+              if (hasBegin && currentLine === 2) {
+                // skipping the begin event
                 continue;
               }
 
@@ -96,6 +101,7 @@ assemblyAIMockRouter.get(
               await new Promise((resolve) => setTimeout(resolve, duration));
               ws.send(JSON.stringify(msg));
             }
+            let hasBegin = true;
           }
         } catch (error) {
           ws.send(
